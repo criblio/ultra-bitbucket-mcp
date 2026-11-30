@@ -50,8 +50,9 @@ npm run dev         # tsc --watch
 npm run inspector   # MCP Inspector against build/index.js
 ```
 
-The `bin` entries (`ultra-bitbucket-mcp`, `ultra-bitbucket-cli`) point at
-`build/`, so `prepare` (= `build`) must succeed before publish.
+The `ultra-bitbucket-mcp` bin points at `build/`, so `prepare` (= `build`)
+must succeed before publish. There is no CLI bin yet; add
+`ultra-bitbucket-cli` back when code-api mode ships (#3).
 
 ## House rules
 
