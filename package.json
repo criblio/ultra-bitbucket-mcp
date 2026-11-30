@@ -1,6 +1,6 @@
 {
   "name": "ultra-bitbucket-mcp",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Token-efficient MCP server for Bitbucket Cloud. Handle-based diffs, consolidated tools, code-api mode.",
   "type": "module",
   "bin": {
@@ -23,7 +23,9 @@
     "prepare": "npm run build",
     "clean": "rm -rf build",
     "inspector": "npx @modelcontextprotocol/inspector build/index.js",
-    "install-skill": "node scripts/install-skill.mjs"
+    "install-skill": "node scripts/install-skill.mjs",
+    "relock": "bash scripts/relock.sh",
+    "relock:check": "bash scripts/relock.sh --check"
   },
   "keywords": [
     "mcp",
@@ -37,15 +39,16 @@
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@modelcontextprotocol/server": "^2.4.0",
     "dotenv": "^17.4.2",
     "minimatch": "^10.2.5",
     "re2": "^1.24.1",
-    "ultra-mcp-toolkit": "github:criblio/ultra-mcp-toolkit#fd075e2d66c7b98583a72fc507e1d2b82ae0fd25",
+    "ultra-mcp-toolkit": "github:criblio/ultra-mcp-toolkit#9303ee7bbc1b9373aa069f087d7c617ef5dd8c43",
     "undici": "^6.25.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0",
     "@types/node": "^25.6.0",
     "typescript": "^6.0.3",
     "vitest": "^4.1.5"

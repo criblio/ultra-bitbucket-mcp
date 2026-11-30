@@ -48,7 +48,19 @@ npm run build       # tsc → build/
 npm test            # vitest run
 npm run dev         # tsc --watch
 npm run inspector   # MCP Inspector against build/index.js
+npm run relock      # regenerate package-lock.json on Linux (needs Docker)
 ```
+
+After changing dependencies, run `npm run relock` and commit
+`package-lock.json`. A bare `npm install` on macOS writes a lockfile that
+`npm ci` on Linux rejects.
+
+The server is built on the MCP TypeScript SDK v2 through
+`ultra-mcp-toolkit` 1.0. `src/index.ts` registers tools on an `McpServer`
+inside a factory: the SDK builds one per connection and serves both the
+2025-11-25 and 2026-07-28 protocol revisions. `McpServer` validates
+arguments against each tool's schema, so `src/tools/schema-validation.test.ts`
+checks every action passes.
 
 The `ultra-bitbucket-mcp` bin points at `build/`, so `prepare` (= `build`)
 must succeed before publish. There is no CLI bin yet; add
