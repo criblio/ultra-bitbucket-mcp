@@ -12,11 +12,9 @@
 // Phase 2 adds bitbucket_diff. Phase 3 adds remaining tools.
 // Phase 4 wires up code-api mode + CLI.
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import {
-  CallToolRequestSchema,
-  ListToolsRequestSchema,
-} from "@modelcontextprotocol/sdk/types.js";
+import { createRequire } from "node:module";
+
+import { fromJsonSchema, McpServer, type JsonSchemaType } from "@modelcontextprotocol/server";
 
 import { createSandbox } from "ultra-mcp-toolkit/sandbox";
 import { startStdioServer } from "ultra-mcp-toolkit/stdio";
@@ -126,84 +124,60 @@ async function main(): Promise<void> {
   };
 
   // --- MCP server wiring -------------------------------------------
-
-  const server = new Server(
-    { name: "ultra-bitbucket-mcp", version: "0.1.0" },
-    { capabilities: { tools: {} } },
-  );
-
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({
-    tools: [
-      ...enabledConsolidatedTools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: buildInputSchema(t),
-      })),
-      ...enabledCustomTools.map((t) => ({
-        name: t.name,
-        description: t.description,
-        inputSchema: t.inputSchema,
-      })),
-    ],
-  }));
-
-  server.setRequestHandler(CallToolRequestSchema, async (req) => {
-    const args = req.params.arguments ?? {};
-
-    const consolidated = enabledConsolidatedTools.find(
-      (t) => t.name === req.params.name,
-    );
-    if (consolidated) {
-      try {
-        const dispatched = await dispatch(consolidated, args, ctx);
-        return {
-          content: [{ type: "text", text: JSON.stringify(dispatched.result) }],
-        };
-      } catch (err) {
-        const e = err as Error;
-        return {
-          isError: true,
-          content: [{ type: "text", text: `${e.name}: ${e.message}` }],
-        };
-      }
-    }
-
-    const custom = enabledCustomTools.find((t) => t.name === req.params.name);
-    if (custom) {
-      try {
-        const result = await custom.handler(args);
-        return {
-          content: [{ type: "text", text: JSON.stringify(result) }],
-        };
-      } catch (err) {
-        const e = err as Error;
-        return {
-          isError: true,
-          content: [{ type: "text", text: `${e.name}: ${e.message}` }],
-        };
-      }
-    }
-
-    const enabledNames = [
-      ...enabledConsolidatedTools.map((t) => t.name),
-      ...enabledCustomTools.map((t) => t.name),
-    ];
-    return {
-      isError: true,
-      content: [
-        {
-          type: "text",
-          text: `Unknown tool: ${req.params.name}. Enabled: ${enabledNames.join(", ")}`,
+  // A factory: the SDK builds a server per connection (plus one for a
+  // discarded server/discover probe) and serves both the 2025-11-25 and
+  // 2026-07-28 protocol revisions. The client, sandbox, and diff cache
+  // above are shared. McpServer validates arguments against each tool's
+  // schema before the handler runs and answers unknown tools itself.
+  const createServer = (): McpServer => {
+    const mcp = new McpServer({ name: "ultra-bitbucket-mcp", version: SERVER_VERSION });
+    for (const tool of enabledConsolidatedTools) {
+      mcp.registerTool(
+        tool.name,
+        { description: tool.description, inputSchema: fromJsonSchema(buildInputSchema(tool) as JsonSchemaType) },
+        async (args) => {
+          try {
+            const dispatched = await dispatch(tool, args ?? {}, ctx);
+            return { content: [{ type: "text", text: JSON.stringify(dispatched.result) }] };
+          } catch (err) {
+            return errorResult(err);
+          }
         },
-      ],
-    };
-  });
+      );
+    }
+    for (const tool of enabledCustomTools) {
+      mcp.registerTool(
+        tool.name,
+        { description: tool.description, inputSchema: fromJsonSchema(tool.inputSchema as JsonSchemaType) },
+        async (args) => {
+          try {
+            const result = await tool.handler((args ?? {}) as Record<string, unknown>);
+            return { content: [{ type: "text", text: JSON.stringify(result) }] };
+          } catch (err) {
+            return errorResult(err);
+          }
+        },
+      );
+    }
+    return mcp;
+  };
 
   await startStdioServer({
-    server,
+    createServer,
     banner: `ultra-bitbucket-mcp: stdio server ready (mode=${config.toolMode}, tools=${enabledConsolidatedTools.length + enabledCustomTools.length})`,
   });
 }
+
+function errorResult(err: unknown) {
+  const e = err as Error;
+  return { isError: true, content: [{ type: "text" as const, text: `${e.name}: ${e.message}` }] };
+}
+
+// Reported to clients in `initialize`; read from package.json (one level
+// up from both src/ and build/). It was hard-coded as "0.1.0".
+const SERVER_VERSION: string = (
+  createRequire(import.meta.url)("../package.json") as { version: string }
+).version;
 
 main().catch((err) => {
   process.stderr.write(`ultra-bitbucket-mcp: unexpected error: ${(err as Error).stack ?? err}\n`);
