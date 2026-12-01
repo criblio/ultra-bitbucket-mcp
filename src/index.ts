@@ -8,16 +8,21 @@
 //     the agent a path to the bundled `bitbucket-cli` binary + IPC
 //     socket address. Used for shell-capable hosts (Claude Code).
 //
-// Phase 1 wires the classic path with pullrequest + repository tools.
-// Phase 2 adds bitbucket_diff. Phase 3 adds remaining tools.
-// Phase 4 wires up code-api mode + CLI.
-
 import { createRequire } from "node:module";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { fromJsonSchema, McpServer, type JsonSchemaType } from "@modelcontextprotocol/server";
 
+import { loadSkills } from "@modelcontextprotocol/server/ext/skills/node";
+import { bootCodeApi, type CodeApiToolContext } from "ultra-mcp-toolkit/code-api";
 import { createSandbox } from "ultra-mcp-toolkit/sandbox";
 import { startStdioServer } from "ultra-mcp-toolkit/stdio";
+
+import { bitbucketCodeApiToolDefinition, buildCodeApiToolResponse, SOCKET_ENV } from "./codeapi/tool.js";
+import { createExecute } from "./core/execute.js";
+import { defaultWorkspace } from "./core/workspace.js";
+import { SKILLS_DIR } from "./skill-dir.js";
 
 import { createBitbucketClient } from "./auth/bitbucket-client.js";
 import { getConfig, type BitbucketConfig } from "./config.js";
@@ -69,13 +74,6 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  if (config.toolMode === "code-api") {
-    process.stderr.write(
-      "ultra-bitbucket-mcp: BITBUCKET_TOOL_MODE=code-api is not yet supported (planned for Phase 4). " +
-        "Falling back to classic mode.\n",
-    );
-  }
-
   const client = createBitbucketClient({ auth: config.auth, apiBase: config.apiBase });
   const sandbox = createSandbox({
     rootName: "ultra-bitbucket-mcp",
@@ -84,6 +82,14 @@ async function main(): Promise<void> {
 
   // Cleanup stale session dirs at startup (best-effort).
   await sandbox.cleanupStaleSessions().catch(() => {});
+
+  const execute = createExecute({ diffIncludeGenerated: config.diffIncludeGenerated });
+  const preprocess = defaultWorkspace(operations, config.workspace);
+
+  if (config.toolMode === "code-api") {
+    await serveCodeApi(config, { client, sandbox, execute, preprocess });
+    return;
+  }
 
   // Build the bitbucket_diff custom tool (separate dispatch path —
   // doesn't fit the consolidated-tool shape because get_* and grep
@@ -114,13 +120,11 @@ async function main(): Promise<void> {
     trimRegistry,
     invokeOptions: {
       disabledActions: config.toolFilter.disabledActions,
+      execute,
     },
-    preprocess: (_op, args) => {
-      if (args.workspace === undefined || args.workspace === "") {
-        return { ...args, workspace: config.workspace };
-      }
-      return args;
-    },
+    // Runs after Zod validation, so `workspace` can stay optional in
+    // the tool schemas.
+    preprocess,
   };
 
   // --- MCP server wiring -------------------------------------------
@@ -165,6 +169,64 @@ async function main(): Promise<void> {
   await startStdioServer({
     createServer,
     banner: `ultra-bitbucket-mcp: stdio server ready (mode=${config.toolMode}, tools=${enabledConsolidatedTools.length + enabledCustomTools.length})`,
+  });
+}
+
+// Code-api mode: one tool that hands the agent bitbucket-cli and the
+// bridge socket, plus the CLI skill over the MCP skills extension.
+async function serveCodeApi(
+  config: BitbucketConfig,
+  deps: {
+    client: ReturnType<typeof createBitbucketClient>;
+    sandbox: ReturnType<typeof createSandbox>;
+    execute: ReturnType<typeof createExecute>;
+    preprocess: ReturnType<typeof defaultWorkspace>;
+  },
+): Promise<void> {
+  // BITBUCKET_ENABLED_CATEGORIES names categories, which are the
+  // operation-name prefixes.
+  const enabled = config.toolFilter.enabledCategories;
+  const manifest =
+    enabled.length === 0 ? operations : operations.filter((op) => enabled.includes(op.name.split(".")[0]));
+
+  const { bridge, ctx } = await bootCodeApi({
+    manifest,
+    client: deps.client,
+    sandbox: deps.sandbox,
+    trimRegistry,
+    cliPath: path.join(path.dirname(fileURLToPath(import.meta.url)), "cli", "index.js"),
+    socketEnvVar: SOCKET_ENV,
+    disabledActions: config.toolFilter.disabledActions,
+    execute: deps.execute,
+    preprocess: deps.preprocess,
+    cleanupSessions: false,
+  });
+  const skills = await loadSkills(SKILLS_DIR, { cacheHint: { ttlMs: 60 * 60 * 1000, cacheScope: "public" } }).catch(
+    (err: unknown) => {
+      process.stderr.write(`ultra-bitbucket-mcp: skills not served: ${(err as Error).message}\n`);
+      return undefined;
+    },
+  );
+
+  const def = bitbucketCodeApiToolDefinition;
+  const toolCtx: CodeApiToolContext = ctx;
+  const createServer = (): McpServer => {
+    const mcp = new McpServer({ name: "ultra-bitbucket-mcp", version: SERVER_VERSION });
+    mcp.registerTool(
+      def.name,
+      { description: def.description, inputSchema: fromJsonSchema(def.inputSchema as JsonSchemaType) },
+      async () => ({ content: [{ type: "text" as const, text: JSON.stringify(buildCodeApiToolResponse(toolCtx), null, 2) }] }),
+    );
+    skills?.attach(mcp);
+    return mcp;
+  };
+
+  await startStdioServer({
+    createServer,
+    banner: `ultra-bitbucket-mcp: stdio server ready (mode=code-api, cli=${ctx.cliPath}, socket=${bridge.address})`,
+    // Removes the socket and the discovery record, so bitbucket-cli
+    // doesn't find a server that's gone.
+    onShutdown: () => bridge.close().catch(() => {}),
   });
 }
 

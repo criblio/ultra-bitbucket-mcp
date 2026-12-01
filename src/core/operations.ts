@@ -409,6 +409,41 @@ export const operations: Manifest = [
     trim: "ack",
   }),
 
+  // Served by the bitbucket execute hook (core/execute.ts): there is no
+  // single endpoint for these. Classic mode keeps its own handlers in
+  // tools/; these give code-api the same capabilities.
+  op({
+    name: "pullrequest.list_pending_review",
+    description: "List OPEN PRs in a repo where you're a requested reviewer",
+    verb: "GET",
+    pathTemplate: "/repositories/{workspace}/{repo_slug}/pullrequests",
+    params: [
+      { name: "workspace", role: "path", required: true },
+      { name: "repo_slug", role: "path", required: true },
+      { name: "page", role: "query" },
+      { name: "pagelen", role: "query", description: "Items per page (max 50)" },
+    ],
+    trim: "pullrequestList",
+    meta: { custom: "pendingReview" },
+  }),
+
+  op({
+    name: "diff.get",
+    description: "Parse a PR's diff: file tree in the summary, every file's hunks in the ref",
+    verb: "GET",
+    pathTemplate: "/repositories/{workspace}/{repo_slug}/pullrequests/{pr_id}/diff",
+    params: [
+      { name: "workspace", role: "path", required: true },
+      { name: "repo_slug", role: "path", required: true },
+      { name: "pr_id", role: "path", required: true },
+      { name: "includes", role: "query", description: "Only files matching these globs (comma-separated), e.g. src/**" },
+      { name: "excludes", role: "query", description: "Also drop files matching these globs (comma-separated)" },
+      { name: "include_generated", role: "query", description: "true keeps lock/build/vendor files, excluded by default" },
+    ],
+    trim: "diffTree",
+    meta: { custom: "diff" },
+  }),
+
   // ====================================================================
   // REPOSITORY
   // ====================================================================
@@ -607,10 +642,27 @@ export const operations: Manifest = [
     trim: "pipelineStep",
   }),
 
-  // Note: pipeline.step_logs is NOT a manifest op because the endpoint
-  // returns text/plain (not JSON) and the tool applies server-side
-  // filtering (tail/grep/errors_only/context_lines). The custom-handler
-  // path in tools/pipeline.ts hits the API directly via client.getText().
+  // text/plain, filtered server-side by the execute hook. Classic mode
+  // uses the step_logs handler in tools/pipeline.ts.
+  op({
+    name: "pipeline.step_logs",
+    description: "Fetch a step's log: filtered lines in the summary, the whole log in the ref",
+    verb: "GET",
+    pathTemplate: "/repositories/{workspace}/{repo_slug}/pipelines/{pipeline_uuid}/steps/{step_uuid}/log",
+    params: [
+      { name: "workspace", role: "path", required: true },
+      { name: "repo_slug", role: "path", required: true },
+      { name: "pipeline_uuid", role: "path", required: true },
+      { name: "step_uuid", role: "path", required: true },
+      { name: "errors_only", role: "query", description: "true: only lines that look like errors" },
+      { name: "grep", role: "query", description: "Substring, regex, or /pattern/flags (case-insensitive)" },
+      { name: "context_lines", role: "query", description: "Lines around each grep match (default 2)" },
+      { name: "tail", role: "query", description: "Only the last N filtered lines" },
+      { name: "max_lines", role: "query", description: "Cap on returned lines (default 500)" },
+    ],
+    trim: "stepLogs",
+    meta: { custom: "stepLogs" },
+  }),
 
   // ====================================================================
   // BRANCHING MODEL

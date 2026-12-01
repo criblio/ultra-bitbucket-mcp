@@ -6,6 +6,7 @@
 // repository duplicates, rendered.html duplicates of raw markdown.
 
 import { paginatedListSummary, pick } from "ultra-mcp-toolkit/trim";
+import type { DiffGetResponse, StepLogsResponse } from "./execute.js";
 import { createMutationAck } from "ultra-mcp-toolkit/mutation-ack";
 
 import type {
@@ -919,3 +920,28 @@ export const mutationAck = createMutationAck({
 // the SDK's count-only summary. Use sparingly — most Bitbucket
 // endpoints have a small row shape worth inlining.
 export const genericListSummary = (raw: unknown) => paginatedListSummary(raw);
+
+// --- Code-api composites (see core/execute.ts) ------------------------
+
+// diff.get: the file tree. Hunks stay in the ref, where the agent
+// reads one file's (`--select-from=ref`, jq) or greps them.
+export const diffTreeSummary = (raw: unknown) => {
+  const { files, ...rest } = raw as DiffGetResponse;
+  return {
+    ...rest,
+    file_tree: files.map((f) => ({
+      path: f.path,
+      status: f.status,
+      additions: f.additions,
+      deletions: f.deletions,
+      is_binary: f.is_binary,
+      ...(f.old_path ? { old_path: f.old_path } : {}),
+    })),
+  };
+};
+
+// pipeline.step_logs: the filtered lines. The whole log stays in the ref.
+export const stepLogsSummary = (raw: unknown) => {
+  const { log: _log, ...filtered } = raw as StepLogsResponse;
+  return filtered;
+};

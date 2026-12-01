@@ -18,6 +18,7 @@ import {
   commitListSummary,
   commitStatusListSummary,
   commitSummary,
+  diffTreeSummary,
   genericListSummary,
   mutationAck,
   pipelineRunListSummary,
@@ -28,6 +29,7 @@ import {
   pullRequestSummary,
   repositoryListSummary,
   repositorySummary,
+  stepLogsSummary,
   taskListSummary,
   taskSummary,
   workspaceListSummary,
@@ -59,6 +61,9 @@ export const trimRegistry = createTrimRegistry({
   task: taskSummary as TrimFn,
   taskList: taskListSummary as TrimFn,
   activityList: activityListSummary as TrimFn,
+  // Code-api composites built by core/execute.ts.
+  diffTree: diffTreeSummary as TrimFn,
+  stepLogs: stepLogsSummary as TrimFn,
   // Returned by write actions (approve/merge/decline/comment-write).
   // Compact { ok, id?, state?, title?, approved?, merge_commit? }.
   ack: mutationAck as TrimFn,
