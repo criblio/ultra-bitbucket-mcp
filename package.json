@@ -1,14 +1,16 @@
 {
   "name": "ultra-bitbucket-mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Token-efficient MCP server for Bitbucket Cloud. Handle-based diffs, consolidated tools, code-api mode.",
   "type": "module",
   "bin": {
-    "ultra-bitbucket-mcp": "./build/index.js"
+    "ultra-bitbucket-mcp": "./build/index.js",
+    "bitbucket-cli": "./build/cli/index.js"
   },
   "main": "./build/index.js",
   "files": [
     "build",
+    "skills",
     "skill",
     "scripts",
     "README.md",
@@ -43,7 +45,7 @@
     "dotenv": "^17.4.2",
     "minimatch": "^10.2.5",
     "re2": "^1.24.1",
-    "ultra-mcp-toolkit": "github:criblio/ultra-mcp-toolkit#9303ee7bbc1b9373aa069f087d7c617ef5dd8c43",
+    "ultra-mcp-toolkit": "github:criblio/ultra-mcp-toolkit#0924a44898514d7909fb9fcbb7f977ccd1e23c2a",
     "undici": "^6.25.0",
     "zod": "^4.4.3"
   },

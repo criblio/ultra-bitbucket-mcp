@@ -60,7 +60,7 @@ token wins and a warning is printed to stderr.
 | Var | Default | Purpose |
 |-----|---------|---------|
 | `BITBUCKET_URL` | `https://api.bitbucket.org/2.0` | Override API base (staging mirrors, fixtures) |
-| `BITBUCKET_TOOL_MODE` | `classic` | `classic` (default) or `code-api` (planned) |
+| `BITBUCKET_TOOL_MODE` | `classic` | `classic` (default) or `code-api` (one tool plus `bitbucket-cli`; see below) |
 | `BITBUCKET_ENABLED_CATEGORIES` | _all_ | Whitelist: `pullrequest,diff,repository,…` |
 | `BITBUCKET_DISABLED_ACTIONS` | _none_ | Block specific actions: `pullrequest.merge,pullrequest.decline` |
 | `BITBUCKET_DIFF_DEFAULT_MAX_LINES` | `500` | Fallback cap when no per-extension default matches |
@@ -105,6 +105,37 @@ npm run install-skill
 
 Override the target with `--dir=<path>` or `CLAUDE_SKILLS_DIR=<path>`.
 Restart Claude Code afterward so it picks up the new skill.
+
+## Code-api mode
+
+With `BITBUCKET_TOOL_MODE=code-api` the server lists one tool,
+`bitbucket_code_api` (370 bytes, against 21 KB for the eight classic
+tools). Calling it returns the path of the bundled `bitbucket-cli`, and the
+agent drives Bitbucket from its shell, where it can filter and loop over
+results without passing them through the model. Use it with agents that
+have a shell, such as Claude Code; tool-only clients need classic mode.
+
+```bash
+bitbucket-cli --help                                   # categories
+bitbucket-cli pullrequest --help                       # one category's operations
+bitbucket-cli pullrequest.get --repo_slug=web --pr_id=123 --select=title,state,author
+bitbucket-cli diff.get --repo_slug=web --pr_id=123     # file tree; hunks in the ref file
+```
+
+Each call prints a trimmed summary as JSON and a final `ref:` line with the
+path of the full response. `diff.get` leaves every file's hunks in that
+file, so the agent reads one file's changes with `jq` or `grep` instead of
+receiving the whole diff. `bitbucket-cli` finds the running server by
+itself (`bitbucket-cli status` shows how), and `workspace` defaults to
+`BITBUCKET_WORKSPACE` as in classic mode.
+
+The server also serves the CLI skill over the MCP skills extension. For
+hosts that can't load skills from servers, `bitbucket-cli install-skill`
+writes it to `~/.claude/skills/bitbucket/`.
+
+Without a server, `bitbucket-cli` reads `BITBUCKET_WORKSPACE` and the
+credentials from its own environment (or `.env.local`) and calls Bitbucket
+directly.
 
 ## Tools
 
