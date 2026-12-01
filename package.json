@@ -45,7 +45,7 @@
     "dotenv": "^17.4.2",
     "minimatch": "^10.2.5",
     "re2": "^1.24.1",
-    "ultra-mcp-toolkit": "github:criblio/ultra-mcp-toolkit#0924a44898514d7909fb9fcbb7f977ccd1e23c2a",
+    "ultra-mcp-toolkit": "github:criblio/ultra-mcp-toolkit#b6e624af474f91d6af0ea5074aa8a688d24b0f17",
     "undici": "^6.25.0",
     "zod": "^4.4.3"
   },
