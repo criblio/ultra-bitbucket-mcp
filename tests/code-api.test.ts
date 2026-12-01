@@ -281,6 +281,15 @@ describe("bitbucket_code_api tool", () => {
     expect(res.usage).toContain("BITBUCKET_MCP_SOCKET=/tmp/s.sock \\\n  node /x/build/cli/index.js pullrequest.get");
     expect(JSON.stringify(res).length).toBeLessThan(1024);
   });
+
+  it("hands out the script module, which exports the API", async () => {
+    const res = buildCodeApiToolResponse({ cliPath: "/x/build/cli/index.js", socketAddress: "/tmp/s.sock", modulePath: "/x/build/script.js" });
+    expect(res.module).toBe("/x/build/script.js");
+    expect(res.usage).toContain('import { call } from "/x/build/script.js"');
+    const mod = await import("../src/script.js");
+    expect(typeof mod.call).toBe("function");
+    expect(typeof mod.readRef).toBe("function");
+  });
 });
 
 describe("skills/bitbucket", () => {

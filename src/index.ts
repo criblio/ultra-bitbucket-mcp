@@ -195,6 +195,7 @@ async function serveCodeApi(
     sandbox: deps.sandbox,
     trimRegistry,
     cliPath: path.join(path.dirname(fileURLToPath(import.meta.url)), "cli", "index.js"),
+    modulePath: path.join(path.dirname(fileURLToPath(import.meta.url)), "script.js"),
     socketEnvVar: SOCKET_ENV,
     disabledActions: config.toolFilter.disabledActions,
     execute: deps.execute,
