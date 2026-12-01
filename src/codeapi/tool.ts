@@ -4,7 +4,7 @@
 // agent then drives Bitbucket from its shell, where it can filter and
 // loop over results without passing them through the model.
 
-import { createCodeApiTool, type CodeApiToolContext, type CodeApiToolResponse } from "ultra-mcp-toolkit/code-api";
+import { createCodeApiTool, scriptUsage, type CodeApiToolContext, type CodeApiToolResponse } from "ultra-mcp-toolkit/code-api";
 
 export const BITBUCKET_CODE_API_TOOL_NAME = "bitbucket_code_api";
 export const SOCKET_ENV = "BITBUCKET_MCP_SOCKET";
@@ -36,6 +36,13 @@ export function buildCodeApiToolResponse(ctx: CodeApiToolContext): CodeApiToolRe
     `# from the full response). workspace defaults to BITBUCKET_WORKSPACE.`,
     `# Diffs: diff.get prints the file tree; hunks are in the ref file.`,
     `# Discovery: \`--help\` lists categories, \`<category> --help\` ops.`,
+    ...(ctx.modulePath ? scriptUsage(ctx.modulePath, `call("pullrequest.get", { repo_slug: "REPO", pr_id: 123 })`) : []),
   ].join("\n");
-  return { cli: ctx.cliPath, socketEnv: SOCKET_ENV, socketAddress: ctx.socketAddress, usage };
+  return {
+    cli: ctx.cliPath,
+    socketEnv: SOCKET_ENV,
+    socketAddress: ctx.socketAddress,
+    ...(ctx.modulePath ? { module: ctx.modulePath } : {}),
+    usage,
+  };
 }

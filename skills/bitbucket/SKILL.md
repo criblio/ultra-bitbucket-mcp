@@ -91,6 +91,24 @@ bitbucket-cli pipeline.step_logs --repo_slug=REPO --pipeline_uuid='{uuid}' --ste
 `step_logs` prints filtered, line-numbered lines (`--grep`, `--tail`,
 `--max_lines`, default cap 500); the whole log is in the ref file.
 
+## Several calls in one script
+
+For loops or joins, import the script module instead of running
+`bitbucket-cli` once per call. `bitbucket_code_api` returns its path as
+`module`. `call(op, args)` takes the same operations and flags (as object
+keys) and resolves to `{ summary, ref }`:
+
+```bash
+node --input-type=module -e '
+import { call } from "<module>";
+const ids = [101, 102, 103];
+const prs = await Promise.all(ids.map((pr_id) => call("pullrequest.get", { repo_slug: "REPO", pr_id })));
+for (const { summary } of prs) console.log(summary.id, summary.state, summary.title);
+'
+```
+
+`readRef(ref)` parses a full response, such as `diff.get`'s hunks.
+
 ## Disabled actions
 
 `BITBUCKET_DISABLED_ACTIONS` (e.g. `pullrequest.merge,pullrequest.decline`)
