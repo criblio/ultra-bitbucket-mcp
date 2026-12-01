@@ -13,6 +13,7 @@ import { createCli } from "ultra-mcp-toolkit/cli";
 import { createSandbox } from "ultra-mcp-toolkit/sandbox";
 import { checkSkillAgainstManifest, readSkillDir } from "ultra-mcp-toolkit/skills";
 
+import { BitbucketApiError } from "../src/auth/bitbucket-client.js";
 import { bitbucketCodeApiToolDefinition, buildCodeApiToolResponse } from "../src/codeapi/tool.js";
 import { coerceBody, createExecute } from "../src/core/execute.js";
 import { operations } from "../src/core/operations.js";
@@ -46,6 +47,7 @@ interface Call {
   path: string;
   query?: Record<string, unknown>;
   body?: unknown;
+  accept?: string;
 }
 
 function stubClient() {
@@ -63,8 +65,9 @@ function stubClient() {
       }
       return { ok: true };
     },
-    async getText(p: string) {
-      calls.push({ verb: "GET_TEXT", path: p });
+    async getText(p: string, _q?: unknown, opts?: { accept?: string }) {
+      calls.push({ verb: "GET_TEXT", path: p, accept: opts?.accept });
+      if (p.includes("/steps/%7Bnolog%7D/")) throw new BitbucketApiError("HTTP 404 Not Found", 404);
       return p.endsWith("/diff") ? DIFF : LOG;
     },
     async post(p: string, body?: unknown) {
@@ -181,6 +184,15 @@ describe("bitbucket-cli over the bridge", () => {
     expect(r.summary.log).toBeUndefined();
     const full = JSON.parse(await fs.readFile(r.ref!, "utf8"));
     expect(full.log).toEqual(LOG.split("\n"));
+    // The endpoint answers 406 to text/plain (criblio/ultra-bitbucket-mcp#9).
+    expect(client.calls.find((c) => c.path.endsWith("/log"))?.accept).toBe("application/octet-stream");
+  });
+
+  it("pipeline.step_logs explains a step without a log", async () => {
+    const r = await cli(["pipeline.step_logs", "--repo_slug=web", "--pipeline_uuid={p}", "--step_uuid={nolog}"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("This step has no log");
+    expect(r.err).toContain("pipeline.step_get");
   });
 
   it("pullrequest.list_pending_review filters on the caller's uuid", async () => {
