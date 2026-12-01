@@ -18,6 +18,7 @@ import type { HttpClient } from "../auth/bitbucket-client.js";
 import { applyExcludes } from "./diff/excludes.js";
 import { parseUnifiedDiff } from "./diff/parser.js";
 import type { ExcludedFile, ParsedFile } from "./diff/types.js";
+import { fetchStepLog } from "./pipeline/fetch-log.js";
 import { filterLog, type LogFilterResult } from "./pipeline/log-filter.js";
 
 export interface ExecuteOpts {
@@ -124,7 +125,7 @@ async function getDiff(ctx: ExecuteContext, opts: ExecuteOpts): Promise<DiffGetR
 async function getStepLogs(ctx: ExecuteContext): Promise<StepLogsResponse> {
   const client = ctx.client as unknown as HttpClient;
   const q = ctx.queryParams;
-  const raw = await client.getText(ctx.path);
+  const raw = await fetchStepLog(client, ctx.path);
   const filtered = filterLog(raw, {
     errors_only: bool(q.errors_only),
     grep: q.grep === undefined ? undefined : String(q.grep),

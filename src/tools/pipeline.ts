@@ -11,6 +11,7 @@
 import { z } from "zod";
 
 import type { HttpClient } from "../auth/bitbucket-client.js";
+import { fetchStepLog } from "../core/pipeline/fetch-log.js";
 import { filterLog } from "../core/pipeline/log-filter.js";
 import type { ConsolidatedToolDef, DispatcherContext, ToolAction } from "ultra-mcp-toolkit/tool";
 import { nonNegativeInt, positiveInt } from "ultra-mcp-toolkit/schemas";
@@ -133,10 +134,8 @@ const StepLogsSchema = z.object({
 
 // --- step_logs custom handler ----------------------------------------
 
-// Bitbucket Cloud's step-logs endpoint redirects (302) to a signed
-// CDN URL with `Content-Type: text/plain`. Our HTTP client follows
-// redirects automatically (the same fix we applied for diff); we just
-// need to ask for text instead of JSON.
+// Bitbucket Cloud's step-logs endpoint redirects (302) to a signed CDN
+// URL serving application/octet-stream; fetchStepLog asks for that.
 
 const STEP_LOGS_PATH = (
   workspace: string,
@@ -144,7 +143,10 @@ const STEP_LOGS_PATH = (
   pipelineUuid: string,
   stepUuid: string,
 ): string =>
-  `/repositories/${workspace}/${repoSlug}/pipelines/${pipelineUuid}/steps/${stepUuid}/log`;
+  // Encoded like the manifest's interpolatePath: sent raw, the braces
+  // in pipeline/step uuids make Bitbucket answer 404.
+  `/repositories/${[workspace, repoSlug].map(encodeURIComponent).join("/")}` +
+  `/pipelines/${encodeURIComponent(pipelineUuid)}/steps/${encodeURIComponent(stepUuid)}/log`;
 
 interface StepLogsArgs {
   workspace: string;
@@ -159,13 +161,16 @@ interface StepLogsArgs {
 }
 
 const stepLogsHandler: ToolAction["handler"] = async (args, ctx: DispatcherContext) => {
-  const a = args as unknown as StepLogsArgs;
+  // The dispatcher skips `preprocess` for custom handlers, so without
+  // this a call that leaves out `workspace` built /repositories/undefined/.
+  const a = (ctx.preprocess ? ctx.preprocess("pipeline.step_logs", args) : args) as unknown as StepLogsArgs;
   // ctx.client is typed as the base SDK Client (no getText). Narrow
   // to HttpClient — which createBitbucketClient returns — for the
   // text/plain endpoint. Same cast pattern any consumer needs when
   // hitting text endpoints.
   const client = ctx.client as unknown as HttpClient;
-  const raw = await client.getText(
+  const raw = await fetchStepLog(
+    client,
     STEP_LOGS_PATH(a.workspace, a.repo_slug, a.pipeline_uuid, a.step_uuid),
   );
   return filterLog(raw, {
