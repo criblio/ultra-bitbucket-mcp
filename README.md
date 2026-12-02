@@ -33,11 +33,27 @@ This server fixes that:
 
 ## Install
 
+Install once from npm:
+
 ```bash
 npm install -g ultra-bitbucket-mcp
 ```
 
-Or run on-demand via `npx ultra-bitbucket-mcp`.
+This puts `ultra-bitbucket-mcp` (the MCP server) and `bitbucket-cli` on
+your PATH. To pin a version, install `ultra-bitbucket-mcp@<version>`. To
+upgrade, run `npm install -g ultra-bitbucket-mcp@latest` and restart your
+MCP client.
+
+Point your MCP client at the installed command rather than at
+`npx -y ultra-bitbucket-mcp`. npx works, but it runs at every session
+start: it asks the registry for the latest version and reinstalls when
+there is one, into a `~/.npm/_npx` folder that every session shares. Two
+sessions starting together can collide there (`ENOTEMPTY`), and a fresh
+install can outlast the client's connect timeout. The installed server
+starts in under a second.
+
+If `npm config get registry` shows a mirror that lags npmjs.com, add
+`--registry https://registry.npmjs.org` to the install.
 
 ## Configure
 
@@ -74,14 +90,14 @@ automatically.
 
 ### Wire it into Claude Code
 
-`~/.claude/settings.json` (or project `.claude/settings.json`):
+A project's `.mcp.json`, or `~/.claude.json` for every project:
 
 ```json
 {
   "mcpServers": {
     "bitbucket": {
-      "command": "npx",
-      "args": ["-y", "ultra-bitbucket-mcp"],
+      "command": "ultra-bitbucket-mcp",
+      "args": [],
       "env": {
         "BITBUCKET_WORKSPACE": "my-team",
         "BITBUCKET_API_TOKEN": "…"
@@ -91,6 +107,12 @@ automatically.
 }
 ```
 
+If the client can't start it (GUI apps such as Claude Desktop don't load
+your shell's PATH), use absolute paths: `"command"` is the output of
+`which node`, and `"args"` is
+`["<npm root -g>/ultra-bitbucket-mcp/build/index.js"]`, with the output of
+`npm root -g` filled in.
+
 ### Install the user-facing skill (recommended)
 
 Ships with a Claude Code skill that teaches the agent the efficient call
@@ -98,8 +120,8 @@ patterns (handle-based diffs, BBQL `q` filters, the `list_pending_review`
 shortcut). Install it into `~/.claude/skills/`:
 
 ```bash
-npm exec --package=ultra-bitbucket-mcp -- install-skill
-# or, from a checkout / global install:
+node "$(npm root -g)/ultra-bitbucket-mcp/scripts/install-skill.mjs"
+# or, from a checkout:
 npm run install-skill
 ```
 
@@ -135,7 +157,8 @@ writes it to `~/.claude/skills/bitbucket/`.
 
 Without a server, `bitbucket-cli` reads `BITBUCKET_WORKSPACE` and the
 credentials from its own environment (or `.env.local`) and calls Bitbucket
-directly.
+directly. Without a global install,
+`npx -y -p ultra-bitbucket-mcp bitbucket-cli <op>` runs the same command.
 
 ## Tools
 
