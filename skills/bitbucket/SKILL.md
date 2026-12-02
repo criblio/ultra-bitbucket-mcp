@@ -17,7 +17,9 @@ description: >-
   `BITBUCKET_MCP_SOCKET=<socketAddress>` that `bitbucket_code_api` returned.
 - **Standalone**, with `BITBUCKET_WORKSPACE` and `BITBUCKET_API_TOKEN` (or
   `BITBUCKET_USERNAME` + `BITBUCKET_APP_PASSWORD`) in the environment or a
-  `.env.local`. Never put credentials on the command line.
+  `.env.local`. Never put credentials on the command line. `bitbucket-cli`
+  is on the PATH after `npm install -g ultra-bitbucket-mcp`; without
+  installing, run `npx -y -p ultra-bitbucket-mcp bitbucket-cli <op> [--flag=value ...]`.
 
 When a call fails, read its error before reaching for another Bitbucket
 client: it says whether the server or the credentials are missing.
