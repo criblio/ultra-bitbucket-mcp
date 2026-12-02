@@ -33,27 +33,82 @@ This server fixes that:
 
 ## Install
 
-Install once from npm:
+Your MCP client starts the server with the `command` and `args` in its
+config. Each option below gives you those, plus `bitbucket-cli`. Every
+option but npx installs once, so nothing is fetched when a session starts,
+and the server starts in under a second.
+
+### Global install
 
 ```bash
 npm install -g ultra-bitbucket-mcp
 ```
 
 This puts `ultra-bitbucket-mcp` (the MCP server) and `bitbucket-cli` on
-your PATH. To pin a version, install `ultra-bitbucket-mcp@<version>`. To
-upgrade, run `npm install -g ultra-bitbucket-mcp@latest` and restart your
-MCP client.
+your PATH. In the MCP config, set `"command": "ultra-bitbucket-mcp"` and
+`"args": []`. To pin a version, install `ultra-bitbucket-mcp@<version>`.
+To upgrade, run `npm install -g ultra-bitbucket-mcp@latest` and restart
+your MCP client. With a Node version manager such as nvm, global packages
+belong to one Node version, so switching versions loses them.
 
-Point your MCP client at the installed command rather than at
-`npx -y ultra-bitbucket-mcp`. npx works, but it runs at every session
-start: it asks the registry for the latest version and reinstalls when
+### Install into a folder
+
+No global npm prefix, and exact versions:
+
+```bash
+mkdir -p ~/.local/share/mcp-servers && cd ~/.local/share/mcp-servers
+npm init -y >/dev/null
+npm install --save-exact ultra-bitbucket-mcp
+```
+
+In the MCP config, set `"command"` to the absolute path of
+`node_modules/.bin/ultra-bitbucket-mcp` in that folder, such as
+`/Users/you/.local/share/mcp-servers/node_modules/.bin/ultra-bitbucket-mcp`
+(`~` isn't expanded), and `"args": []`. `bitbucket-cli` is in the same
+`.bin` folder. To upgrade, run `npm outdated` in the folder, then
+`npm install --save-exact ultra-bitbucket-mcp@<version>`. The same folder
+can hold [ultra-jira-mcp](https://github.com/criblio/ultra-jira-mcp) and
+[ultra-confluence-mcp](https://github.com/criblio/ultra-confluence-mcp).
+
+### npx
+
+Nothing to install: set `"command": "npx"` and
+`"args": ["-y", "ultra-bitbucket-mcp"]`. But npx runs at every session
+start. It asks the registry for the latest version and reinstalls when
 there is one, into a `~/.npm/_npx` folder that every session shares. Two
 sessions starting together can collide there (`ENOTEMPTY`), and a fresh
-install can outlast the client's connect timeout. The installed server
-starts in under a second.
+install can outlast the client's connect timeout. Pinning an exact
+version, as in `"args": ["-y", "ultra-bitbucket-mcp@<version>"]`, skips
+the registry once that version is installed and stops the reinstalls; you
+upgrade by changing the version. For the CLI,
+`npx -y -p ultra-bitbucket-mcp bitbucket-cli <op>`.
 
-If `npm config get registry` shows a mirror that lags npmjs.com, add
-`--registry https://registry.npmjs.org` to the install.
+### From source
+
+```bash
+git clone https://github.com/criblio/ultra-bitbucket-mcp.git
+cd ultra-bitbucket-mcp && npm ci && npm run build
+```
+
+In the MCP config, set `"command": "node"` and
+`"args": ["/absolute/path/to/ultra-bitbucket-mcp/build/index.js"]`.
+`bitbucket-cli` is `build/cli/index.js`.
+
+### Notes for every option
+
+- If `npm config get registry` shows a mirror that lags npmjs.com, add
+  `--registry https://registry.npmjs.org` to `npm install` or `npx`.
+- GUI apps such as Claude Desktop don't load your shell's PATH. If one
+  can't start the server, set `"command"` to the output of `which node`
+  and `"args"` to the package's `build/index.js`:
+  `["<npm root -g>/ultra-bitbucket-mcp/build/index.js"]` for a global
+  install, with the output of `npm root -g` filled in, or
+  `["/Users/you/.local/share/mcp-servers/node_modules/ultra-bitbucket-mcp/build/index.js"]`
+  for a folder install.
+- The server uses `re2`, a native module built for the Node version that
+  installed it. Run the server with that Node major version, or reinstall
+  after switching; otherwise it fails with a `NODE_MODULE_VERSION`
+  mismatch.
 
 ## Configure
 
@@ -107,11 +162,8 @@ A project's `.mcp.json`, or `~/.claude.json` for every project:
 }
 ```
 
-If the client can't start it (GUI apps such as Claude Desktop don't load
-your shell's PATH), use absolute paths: `"command"` is the output of
-`which node`, and `"args"` is
-`["<npm root -g>/ultra-bitbucket-mcp/build/index.js"]`, with the output of
-`npm root -g` filled in.
+This uses the global install. With another option, use its `command` and
+`args` from [Install](#install).
 
 ### Install the user-facing skill (recommended)
 
@@ -120,8 +172,11 @@ patterns (handle-based diffs, BBQL `q` filters, the `list_pending_review`
 shortcut). Install it into `~/.claude/skills/`:
 
 ```bash
+# global install:
 node "$(npm root -g)/ultra-bitbucket-mcp/scripts/install-skill.mjs"
-# or, from a checkout:
+# folder install:
+node ~/.local/share/mcp-servers/node_modules/ultra-bitbucket-mcp/scripts/install-skill.mjs
+# checkout:
 npm run install-skill
 ```
 
@@ -157,8 +212,9 @@ writes it to `~/.claude/skills/bitbucket/`.
 
 Without a server, `bitbucket-cli` reads `BITBUCKET_WORKSPACE` and the
 credentials from its own environment (or `.env.local`) and calls Bitbucket
-directly. Without a global install,
-`npx -y -p ultra-bitbucket-mcp bitbucket-cli <op>` runs the same command.
+directly. A folder install or source build has `bitbucket-cli` at the
+path given under [Install](#install), and
+`npx -y -p ultra-bitbucket-mcp bitbucket-cli <op>` needs no install.
 
 ## Tools
 
