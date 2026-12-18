@@ -813,6 +813,23 @@ export const operations: Manifest = [
   }),
 
   op({
+    name: "workspace.list_pullrequests_by_user",
+    description: "List workspace pull requests authored by a given user (defaults to OPEN)",
+    verb: "GET",
+    pathTemplate: "/workspaces/{workspace}/pullrequests/{selected_user}",
+    params: [
+      { name: "workspace", role: "path", required: true },
+      { name: "selected_user", role: "path", required: true, description: "Username, user uuid (with curly braces), or Atlassian account id" },
+      { name: "state", role: "query", description: "OPEN | MERGED | DECLINED | SUPERSEDED (repeat for multiple states)" },
+      { name: "q", role: "query", description: "BBQL filter" },
+      { name: "sort", role: "query", description: "Field to sort by (e.g. -updated_on)" },
+      { name: "page", role: "query" },
+      { name: "pagelen", role: "query", description: "Items per page (max 50)" },
+    ],
+    trim: "pullrequestList",
+  }),
+
+  op({
     name: "workspace.members",
     description: "List members of a workspace",
     verb: "GET",
